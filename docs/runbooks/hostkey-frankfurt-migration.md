@@ -1,12 +1,14 @@
-# Selectel → HOSTKEY Frankfurt: replacement-host acceptance package
+# Selectel → HOSTKEY UK: replacement-host acceptance package
 
 **English** · [Русский](hostkey-frankfurt-migration.ru.md)
 
-**PREPARED, NOT EXECUTED**, 2027-01-01. Owner target: Frankfurt vm.v3-nano, 2 vCPU/4 GB/60 GB NVMe, preferably Ubuntu 26.04 x86_64. Owner reports Selectel increases from RUB 200 to 700/month on 2027-01-13. No IP/order/fresh snapshot provided. No production, DNS, S3, servers, secrets, monitoring, billing changes or CI without separate permission. Each gate requires permission for its external mutations. No SomaVitals, API/DB/data/keys or staging; separate scope/gate. F2 accepted locally on ARM64/x86_64 2026-12-11 (#33); don't repeat.
+**PREPARED, NOT EXECUTED**, updated 2027-01-02. Owner reports HOSTKEY UK vm.v3-nano, 2 vCPU/4 GB/60 GB NVMe, purchased and active since 2027-01-02; Ubuntu 26.04 selected, live OS/arch and host key pending. CloudInit unavailable on this order. Selectel increases from RUB 200 to 700/month on 2027-01-13. Fresh exact snapshot/set still unconfirmed. No production, DNS, S3, servers, secrets, monitoring, billing changes or CI without separate permission. Each gate requires permission. No SomaVitals, API/DB/data/keys or staging; separate scope/gate. F2 accepted locally on ARM64/x86_64 2026-12-11 (#33); do not repeat. Frankfurt filename/branch is historical.
 
 Sources: [portable migration](portable-vps-migration.md), [F2](independent-recovery-rehearsal.md), [bootstrap](web-vps-bootstrap.md), [acceptance](operational-acceptance.md), [provider evidence](operational-provider-recheck-2026-12-11.md), [backups](../backups.md), [rollback](rollback.md). Fresh verified live evidence supersedes dated observations.
 
 ## H0 — inventory and freeze
+
+2027-01-02 owner-provided Prisluzhnik read-only evidence (not rechecked in this delta): Selectel Ubuntu 26.04.1 x86_64, active release IDs Saypix `50dd546026be072cd76e5234576df3a290007d57`, frontend `91b99a769221ac3f57fdd15f3a58e47d3f849293-51239890474-1`; Nginx and backup/check/health/prune timers active, Caddy inactive, disk 50%. Frontend fallback artifact 17622999151 saved, 120/120 hashes + smoke SHA PASS; fresh Recovery Set primary. Recheck mutable evidence before operations.
 
 Read-only GitHub evidence checked 2027-01-01 (not live SSH/DNS):
 - Infra main [9bdfb0f4a2ca3eb5a2175947791093cb64335c87](https://github.com/Officialsayp/personal-infra/commit/9bdfb0f4a2ca3eb5a2175947791093cb64335c87), tree ae8da806bfd233614d97276990b62f1fd785313e. [11-file digest/metadata baseline](../../inventory/web-vps-drift.json).
@@ -22,7 +24,9 @@ Before operations, owner obtains read-only old-host inventory: current links/IDs
 
 ## H1 — fresh HOSTKEY and access
 
-[HOSTKEY Germany](https://hostkey.com/vps/germany/), [order](https://hostkey.com/documentation/server_order/site_server_order/), [SSH/console](https://hostkey.com/documentation/technical/connection/ssh_server_connection/) describe KVM/HTML5 console, ISO reinstall, public SSH key; [Ubuntu page](https://hostkey.com/vps/ubuntu/) lists 22.04/24.04, not confirmed 26.04 on specific order. Verify image; if 26.04 unavailable ISO only with support/consent, otherwise STOP for OS-specific package review. Do not weaken IaC guard. No disk clone/machine-id/SSH host private keys/netplan/cloud-init/old UID/GID/firewall rules.
+Actual region UK, Ubuntu 26.04 selected, CloudInit unsupported per owner; manual console/SSH. Live OS and host fingerprint remain unverified. Do not weaken existing IaC guard.
+
+[order](https://hostkey.com/documentation/server_order/site_server_order/), [SSH/console](https://hostkey.com/documentation/technical/connection/ssh_server_connection/) describe KVM/HTML5 console, ISO reinstall, public SSH key; [Ubuntu page](https://hostkey.com/vps/ubuntu/) lists 22.04/24.04, not confirmed 26.04 on specific order. Verify image; if 26.04 unavailable ISO only with support/consent, otherwise STOP for OS-specific package review. Do not weaken IaC guard. No disk clone/machine-id/SSH host private keys/netplan/cloud-init/old UID/GID/firewall rules.
 
 Via console confirm hostname/IP, OS/arch, disks (archive + staging + releases + headroom), time/NTP, no existing pointers. New ED25519 fingerprint via console, independently pinned known_hosts, never blindly trust ssh-keyscan. Create owner sudo admin with independent public key; verify second connection and console recovery BEFORE disabling password/root SSH. Compare effective sshd -T, ssh.socket/cloud-init/hardening, sshd -t and reload only after checks. Separate gateway-audit identity/group without sudo if required. Don't copy old authorized_keys.
 
@@ -34,7 +38,7 @@ Use [IaC](../../iac/web-baseline.yml), Ubuntu 26.04 x86_64 only. Verify private 
 
 Owner confirms full 64hex snapshot ID, exact Recovery Set timestamp/name, snapshot after last site/config/TLS change, matches both actual current IDs and actual age (RPO, not guaranteed 24h). No latest or blindly accepted 10 Dec set. Independent S3 credentials/password independent of old host, preferably existing recovery-only route. [Mac access](independent-macos-restic-restore.md) uses --no-lock --no-cache, ru-1. No S3 writes/locks. Don't disclose IDs/URLs/keys in Git/chat/CI. If no fresh set wait routine backup; STOP.
 
-Mandatory encrypted storage: FileVault Mac or confirmed encrypted replacement volume (LUKS/verified equivalent); provider defaults not evidence. Raw archive includes TLS keys. New canonical 0700 work directory umask077, private terminal no tracing. Without encrypted staging STOP; public payload can be staged on Mac and transferred with pinned SSH, TLS/secrets separately. Reuse retrieve_four from rehearsal (online CLI intentionally Mac-only and deletes stage; don't silently bypass), commands B. Report SHA/size/GZIP pass, matching 11 baseline files + four nginx plan, both actual IDs, zero symlinks. Mismatch STOP/review source separately, never suppress strict guard. Certbot/systemd known_scope_checks_pass true (exit zero only produces report), review unresolved_manual_reviews/wrappers. safe_to_install=false correct. No full F2 repeat.
+Raw archive contains TLS keys. The Mac route is unchanged. Mandatory Linux gate: [file-backed encrypted staging](hostkey-linux-encrypted-staging.md), dedicated LUKS2 image → loop → mapper → ext4 inside a private mount namespace, exact UUID/inode/mount ID, hidden prompts, read-only S3 no-lock/no-cache. Command B is now in the separate runbook. No ordinary /var/tmp directory or unchecked staging; mismatch STOP. SHA/size/gzip, 11 baseline rows, four configs, exact current IDs, two sidecars and manifest/smoke hashes; safe_to_install=false. Require Certbot/systemd known_scope_checks_pass true and review manual checks/wrappers; mandatory closure and cleanup. No F2 repetition.
 
 New [stage_hostkey_extras.py](../../scripts/stage_hostkey_extras.py) stages exact frontend manifest.json/smoke.py plus explicitly selected additional regular files only; never follows archive symlinks or installs. Owner reviews private tar metadata, prepares JSON list of exact relative paths (no globs); no retired, SSH/private host keys, root env, heartbeat URL. Additional stage review.json records archive SHA, per-file SHA, original uid/gid/mode, safe_to_install=false; review source/content/dependencies/rights. No public private report. If needed path outside allowlist STOP for minimal reviewed expansion, no raw tar -x /.
 
@@ -76,7 +80,7 @@ Rollback: disable both deployment flags, drain in-flight; stop new backup/check/
 
 DONE evidence gates: H0 actual source/dns/inventory + independent credentials; H1 console, pinned SSH, expected listeners/modules/owners; H2 fresh exact S3 set + SHA/size/GZIP/11 rows/sidecars; H3 TLS/Nginx, manifests and relative current links/hashes/permissions; H4 local full production smoke + external --resolve, retired reject, HTTP/ACME/gzip/headers; H5 separate keys, systemd/dependencies and retained inactive Caddy, no stale status; H6 DNSSEC/public smoke, BOTH actual CI deploys and executable rollback, 8 HTTPS + genuine single heartbeat, new full backup/check/independent restore, certbot timer/config/hook. Natural autonomous issuance remains future observation until due, not claimed; no forced issuance merely for completion. H7 observation at least 48h proposed (extend to include full integrity check; never close until actual full check and recovery passed), no regressions/OOM/disk pressure/alerts, owner accepts; no old host cancellation until separate consent. Retention timer only after dependency/prune review and separate authorization. Evidence ledger gate UTC start/end/operator/ref/host role/PASS FAIL BLOCKED/IDs privately/rollback/deviations/action; no secrets/private snapshot IDs/archive content in PR. RTO measured from decision to verified public service, actual RPO from recovery point age, single VPS not HA.
 
-Current status: repository refs/jobs/artifact metadata confirmed, live inventory/fresh snapshot/new host unknown; H1–H7 NOT RUN/BLOCKED. New helper tests local synthetic only, no F2 repetition. No external mutations or CI.
+Current status: H0 partially confirmed via owner read-only report; fresh exact snapshot and actual new host/host key remain unconfirmed. H1–H7 NOT RUN/BLOCKED. Linux helper verified locally with synthetic tests only, no F2, real devices/Restic restore or CI.
 
 ## Commands (after respective approvals)
 
@@ -105,55 +109,8 @@ getent passwd deploy zolotoyprod; id deploy; id zolotoyprod
 ```
 
 ### B — protected independent read-only retrieval and stage
-```bash
-set -euo pipefail
-# Replacement root session only (Mac uses its existing independent recovery runbook).
-test "$(id -u)" = 0
-test "$(hostname)" = "$CONFIRMED_NEW_HOSTNAME"
-umask 077
-WORK="$(realpath "$(mktemp -d /var/tmp/hostkey-recovery.XXXXXXXX)")"
-export WORK SNAPSHOT SET
-# Only interactively in a trusted, non-recorded terminal, verified encrypted WORK:
-python3 -B - <<'PY'
-import os, sys, shutil, getpass, warnings
-from pathlib import Path
-sys.path.insert(0, "scripts")
-from rehearse_independent_recovery import retrieve_four, validate_identity
-snapshot, name = os.environ["SNAPSHOT"], os.environ["SET"]
-validate_identity(snapshot, name)
-work = Path(os.environ["WORK"])
-env = {"PATH": "/usr/bin:/bin", "HOME": str(work), "AWS_DEFAULT_REGION": "ru-1"}
-try:
-    if not sys.stdin.isatty():
-        # This heredoc supplies code; getpass uses /dev/tty.
-        with open("/dev/tty"):
-            pass
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        for key in ("RESTIC_REPOSITORY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "RESTIC_PASSWORD"):
-            env[key] = getpass.getpass(key + " (hidden): ")
-    if not all(env.values()) or not env["RESTIC_REPOSITORY"].startswith("s3:https://"):
-        raise SystemExit("Recovery credentials refused")
-    restic = shutil.which("restic")
-    if not restic:
-        raise SystemExit("Restic missing")
-    retrieve_four(restic, env, snapshot, name, work / "set")
-finally:
-    env.clear()
-PY
-python3 -B scripts/rehearse_independent_recovery.py \
-  --from-recovery-set "$WORK/set" --stage-dir "$WORK/selected" \
-  --acknowledge-sensitive-data
-python3 -B scripts/review_certbot_systemd.py "$WORK/set" --production-only
-python3 -B scripts/review_backup_wrappers.py "$WORK/set"
-python3 -B scripts/stage_hostkey_extras.py "$WORK/set" \
-  --stage-dir "$WORK/sidecars" --acknowledge-sensitive-data
-# Owner creates $WORK/reviewed-paths.json as private 0600 exact JSON list.
-# Review actual archived filenames, not guessed path indices.
-python3 -B scripts/stage_hostkey_extras.py "$WORK/set" \
-  --stage-dir "$WORK/extras" --paths-file "$WORK/reviewed-paths.json" \
-  --acknowledge-sensitive-data
-```
+
+Use the [exact Linux owner steps](hostkey-linux-encrypted-staging.md) instead of the former unsafe inline retrieval. `WORK` exists only on the verified encrypted mount; do not pass it to C/D without independent H3 approval. Mac users keep the [existing runbook](independent-macos-restic-restore.md).
 
 ### C — replacement Nginx (after separately reviewed TLS installation, before current)
 ```bash
