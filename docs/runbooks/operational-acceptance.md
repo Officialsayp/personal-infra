@@ -15,6 +15,8 @@ and [D2 permission plan](d2-restic-s3-permission-plan.md) specify the
 remaining decision gates. The earlier observations below remain historical;
 do not replay accepted checks as unfinished work.
 
+**Replacement preparation (2027-01-01):** [HOSTKEY Frankfurt](hostkey-frankfurt-migration.md) — separate H0–H7 acceptance package; F2 locally accepted, actual migration and all external mutations require owner approval.
+
 ## Scope and accepted work
 
 - **SEO and maintenance:** bilingual HTML/Markdown, llms.txt, canonical
