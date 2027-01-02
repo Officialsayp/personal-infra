@@ -1,0 +1,19 @@
+{
+  "max": {
+    "repository": "Officialsayp/maxzolotoy-com",
+    "commit": "50dd546026be072cd76e5234576df3a290007d57",
+    "verifier_path": "scripts/release.py",
+    "verifier_git_blob": "bfb013553e1d6c013e22d49e2473428940638bbe",
+    "verifier_sha256": "2c85b1c3100cddb6a5a5fbd0aad4655f6b9890fe138c2a1e76b292becc9b0b01",
+    "workflow_blob": "a52bd8ec0aae58cacb9cffc11e2ac56c136149f0"
+  },
+  "front": {
+    "repository": "Officialsayp/zolotoy-dev-frontend",
+    "commit": "91b99a769221ac3f57fdd15f3a58e47d3f849293",
+    "verifier_path": "scripts/selectel/production-remote.py",
+    "verifier_git_blob": "25441d134298be47ce6fca9b7f2ee88080e53102",
+    "verifier_sha256": "be051404920c33441cc19c2c6d26bcf92998c3950d250cc3f69fa0697d914f1c",
+    "workflow_blob": "af67a50b08667833827db8149acb4a411ab24c34",
+    "reusable_workflow_blob": "e16a23a4797b5bc2b1c261b273f592a30dd97331"
+  }
+}
