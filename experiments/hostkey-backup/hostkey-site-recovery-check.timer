@@ -1,0 +1,11 @@
+[Unit]
+Description=Weekly HOSTKEY public web repository check (candidate only)
+
+[Timer]
+OnCalendar=Sun *-*-* 03:05:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+Unit=hostkey-site-recovery@check.service
+
+[Install]
+WantedBy=timers.target
