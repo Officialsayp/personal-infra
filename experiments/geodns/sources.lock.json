@@ -1,0 +1,21 @@
+{
+  "engine": "PowerDNS Authoritative 5.0.2 (Ubuntu package 5.0.2-1build1)",
+  "database": {
+    "source": "https://db-ip.com/db/download/ip-to-country-lite",
+    "url": "https://download.db-ip.com/free/dbip-country-lite-2027-01.mmdb.gz",
+    "license": "CC BY 4.0",
+    "attribution": "IP Geolocation by DB-IP",
+    "uncompressed_bytes": 7962079,
+    "uncompressed_sha256": "a2d8a07ed22d90d5847c326d275a7de2392bd250ee8859cce8caea6c9ee20f7d",
+    "publisher_uncompressed_sha1": "c46234da18be10f6ac3afb51f2d0bf0fa6f513d0"
+  },
+  "production_status": "PowerDNS was not deployed publicly; 5.0.2 is lab-only and vulnerable. Patched 5.1.8 verified, then removed because cross-region direct reachability failed.",
+  "verified_patched_engine": {
+    "version": "5.1.8-1pdns.ubuntu26.04",
+    "repo": "https://repo.powerdns.com/ubuntu resolute-auth-51",
+    "fingerprint": "9FAAA5577E8FCF62093D036C1B0C6205FD380FBB",
+    "signed_index_sha256": "bc6ed68cf7bc44d549a8e8e2dd83103ff0f43f13799c480f6080a43c610d4766",
+    "server_sha256": "770fc62c1ae557d8183aa30c43bff5ba7e0e09183847135099142a783d5452ee",
+    "geoip_sha256": "ab23f3751dbe44d77f81317c5dab280689bb41f0d1435af7d9c8d58a667b5b4f"
+  }
+}
