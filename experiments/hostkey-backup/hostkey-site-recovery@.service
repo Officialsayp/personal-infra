@@ -1,0 +1,30 @@
+[Unit]
+Description=HOSTKEY public web recovery capsule (%i), candidate only
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+LoadCredential=restic-password:/etc/hostkey-site-recovery/credentials/restic-password
+LoadCredential=s3-key-id:/etc/hostkey-site-recovery/credentials/s3-key-id
+LoadCredential=s3-secret-key:/etc/hostkey-site-recovery/credentials/s3-secret-key
+ExecStart=/usr/bin/python3 -B /usr/local/lib/hostkey-site-recovery/hostkey_web_backup.py %i
+TimeoutStartSec=20min
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+LimitCORE=0
+MemoryMax=768M
+TasksMax=48
+CPUQuota=50%

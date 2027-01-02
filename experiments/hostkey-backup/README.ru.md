@@ -1,0 +1,36 @@
+# Кандидат offsite-бэкапа публичных сайтов HOSTKEY (H6)
+
+[English](README.md) · **Русский**
+
+Статус на 02.01.2027: **только кандидат** после [GeoEdge PR #50](https://github.com/Officialsayp/personal-infra/pull/50). Ни S3-записи, ни выдача credentials, ни установка, ни изменение retention этим PR не выполнены. H2 (реальное независимое извлечение из S3) и H6 (постоянное offsite-резервирование) ОТКРЫТЫ. Действующие backup Selectel не менялись. Медицинские данные и backend вне контура.
+
+## Фактическое состояние
+
+HOSTKEY Ubuntu 26.04.1, Restic 0.18.1, ~55 ГиБ свободно, offsite/check/health timer нет. На Selectel работают текущие daily offsite и weekly full check: последний успех backup 02.01 01:39:49 UTC, check 27.12 03:03:32 UTC, recovery health 02.01 09:30 UTC. Gateway Backups выключен на обоих, платный add-on; Parameter Store/Stored Values пусты. HEAD Selectel S3 ru-1 с HOSTKEY без авторизации вернул HTTP 405, TLS действителен, доступ к repo не proven. Не копировать старый root-only Restic env и heartbeat secret.
+
+Кандидат в памяти сохраняет только два активных неизменяемых публичных release дерева и четыре reviewed UK Nginx файла: nginx.conf, default-reject.conf, zolotoy-routes.conf и zolotoy-routes.js. Фиксирует current links, размер, mode, SHA-256. В selectel-reference также три **справочных** RU fallback snapshot из #50: georouting-ru-fallback.conf (активный include Selectel), zolotoy-ru-fallback-routes.conf и .js. Это не live UK конфиг и не устанавливается. Module symlinks восстанавливаются пакетом. TLS private, ACME, SSH, logs, DB, SomaVitals, широкие /etc и secrets исключены. Для одноразовой выгрузки действуют точные пины release/config и ожидается 141 активный web-файл. Рабочий capture использует read-only FD, отбрасывает symlink/hardlink, ограничивает файлы/байты, захватывает два существующих shared deploy lock в фиксированном порядке лишь на захват, далее зашифрованная загрузка Restic stdin. Cooperative lock не защищает от злонамеренного владельца файлов; нужны проверенные права и immutable release.
+
+## Настройка провайдера владельцем (без новой подписки)
+
+В уже действующем Selectel S3 ru-1 создать новый приватный **отдельный** бакет с именем hostkey-web-..., versioning и лимитом объёма (начать с 1 ГиБ). Без автоматического expiry/forget/prune. Реальное хранение, запросы, egress и рост версий тарифицируются: нулевая доплата не гарантируется. До активации проверить бюджет и одобрить конкретное потребление. [Модель оплаты](https://docs.selectel.ru/s3/about/payment/), [лимиты бакета](https://docs.selectel.ru/s3/buckets/limits/), [IAM](https://docs.selectel.ru/en/s3/about/manage-access/).
+
+Переиспользовать [план D2](../../docs/runbooks/d2-restic-s3-permission-plan.md) для **нового** бакета, не менять старые ключи/бакет. Routine identity только на этот бакет: GetBucketLocation/ListBucket; GetObject на config/keys/data/index/snapshots/locks; PutObject только data/index/snapshots/locks; DeleteObject только locks; AbortMultipartUpload в writable scope при необходимости. Без DeleteObjectVersion, записи config/keys, admin/policy/versioning/ACL и других бакетов. Независимая recovery identity только list/read/version-read, без write/lock. Разовый offline setup authority инициализирует новую repo и фиксирует ID, routine init запрещён. Positive/negative IAM проверять на синтетических объектах, не на настоящих backup. Versioning и запрет удаления версий снижают риск, но не гарантируют неизменяемость; writable keys могут быть перезаписаны, version recovery только в изоляции.
+
+Владелец сохраняет credentials восстановления и Restic пароль независимо от обоих VPS. Не передавать пароль, ключи S3, env, private keys в чат/GitHub/CI/logs. На HOSTKEY только после отдельного разрешения:
+- Проверить source, systemd templates и SHA. Установка script root:root 0755 в /usr/local/lib/hostkey-site-recovery/, три exact reference из ../geodns/ru-fallback копируются в /usr/local/share/hostkey-site-recovery/ru-fallback/ root:root 0644; родительские root-only, без записи другими.
+- /etc/hostkey-site-recovery/ (0700 root), файлы repository (0600, одна строка s3:https://s3.ru-1.storage.selcloud.ru/hostkey-web-...), repository-id (0600, 64 hex точной инициализированной repo). credentials/ (0700) и provisioned владельцем 0600 restic-password, s3-key-id, s3-secret-key. LoadCredential без секретов в argv. Пароль отдельно от S3 keys. Не вводить секреты в историю Shell/чат.
+- systemd-analyze verify и проверка memory budget. Template запускается root для чтения 0600 deploy lock, но CAP_DAC_READ_SEARCH, read-only system/home, NoNewPrivileges, no core и лимиты; совместимость sandbox ещё не proven.
+- Запустить capture-only (память, никакого S3). После согласования IAM/cost — реальный disposable-repo backup, точное чтение назад, full check и отдельное read-only извлечение exact snapshot. Проверить отказ чужой repo ID/выхода за scope. Проверить quota и стоимость.
+- Только затем активировать service/timers. Подтвердить первый плановый backup, full check, external freshness alert и независимое восстановление на другом хосте. Смотреть systemd Result/ExecMainStatus/ExecMainExitTimestamp и timer state, без credentials/raw Restic logs в отчёте. Weekly full check не равен независимому восстановлению. Heartbeat здесь не provisioned.
+
+## Локальная проверка и восстановление
+
+Unittest без сети, реальных файлов, credentials и записи: `python3 -B experiments/hostkey-backup/test_hostkey_web_backup.py`. Проверки manifest/capsule, traversal, forbidden scope, stale baseline, pin mismatch, truncated и concatenated stream, unsafe tar member/mode, ограничение subprocess output/timeout/nonzero. Root захват, systemd, S3 Restic/IAM и независимое восстановление являются отдельными gate.
+
+capture-only root работает без записи и Restic. Для одноразового owner Library export загрузить exact pinned source в память и вызвать oneoff_export с тремя byte snapshots #50; возвращает bounded base64, SHA-256, байты и число файлов только для принятых release/config. Не включать весь Nginx каталог/секреты. Это не ongoing backup и не H2 S3 retrieval.
+
+Из другой авторизованной среды с актуальным исправленным Restic, read-only credentials и независимым паролем проверить repo ID и выбрать точный snapshot ID с hostkey-web-v1 (не latest), `restic --no-lock dump <snapshot-id> /hostkey-web-capsule.tar.gz` в новую приватную зашифрованную staging dir. Проверить SHA-256 и verify_capsule в памяти, решить какие reviewed файлы нужны. Не извлекать поверх /, не использовать restore --delete. Ownership/packages/Nginx, TLS/Certbot/firewall/SSH и deploy credentials восстанавливаются отдельно. Script не выполняет install, DNS/CI, активацию service, delete snapshot или восстановление поверх production. RTO/retention не proven.
+
+Rollback до принятия: остановить только новые candidate timers при наличии, оставить рабочий старый Selectel и сайты, отозвать новую routine identity при необходимости, сохранять все snapshot, quarantine candidate config. Никакого общего/автоматического удаления.
+
+Источники: [Restic 0.18.1](https://restic.readthedocs.io/en/v0.18.1/075_scripting.html), [Restic restore](https://restic.readthedocs.io/en/stable/050_restore.html), [Selectel bucket policy](https://docs.selectel.ru/en/s3/buckets/bucket-policy/about-bucket-policy/).

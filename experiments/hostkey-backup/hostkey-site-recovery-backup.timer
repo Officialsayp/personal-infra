@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly HOSTKEY public web recovery capsule (candidate only)
+
+[Timer]
+OnCalendar=*-*-* 01:05:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+Unit=hostkey-site-recovery@backup.service
+
+[Install]
+WantedBy=timers.target
