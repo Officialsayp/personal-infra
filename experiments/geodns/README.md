@@ -1,3 +1,7 @@
+# Superseded lab: see [production decision](DECISION-2027-01-02.md)
+
+The original PowerDNS proof below is retained for audit only; **do not deploy it publicly**. Production now uses Cloudflare GeoEdge.
+
 # GeoDNS / public-only dual origin (REVIEW)
 **No production deployment in this branch.** Zero incremental subscription if both existing VPSs are kept. This is not a free availability guarantee or an implementation of API jurisdiction checks.
  
