@@ -1,0 +1,165 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish_production:
+        description: 'Publish the verified main commit to both production origins'
+        type: boolean
+        required: true
+        default: false
+
+# Default to read-only checkout. Only jobs downloading artifacts use
+# actions: read for current-run REST lookup.
+permissions:
+  contents: read
+
+jobs:
+  nginx-profile:
+    uses: ./.github/workflows/verify-nginx.yml
+
+  verify:
+    permissions:
+      contents: read
+      actions: read
+    # Use a supported explicit runner OS: ubuntu-latest image drift broke
+    # Playwright's APT font dependencies on the 20261207.23.1 image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_API_MODE: mock
+      VITE_DEPLOY_ENV: production
+    outputs:
+      release_id: ${{ steps.package.outputs.release_id }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
+      archive_sha256: ${{ steps.package.outputs.archive_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build (type-check + static generation + site checks)
+        run: npm run build
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E desktop and mobile against the exact built Worker/assets
+        run: npm run test:e2e:built-worker
+
+      - name: Install verified Caddy test binary
+        run: bash scripts/install-caddy.sh
+
+      - name: Compare Worker and Linux Caddy responses
+        run: npm run check:selectel
+
+      - name: Verify Caddy TLS and release smoke
+        run: npm run check:selectel:tls
+
+      - name: E2E desktop and mobile against the exact built Caddy assets
+        env:
+          E2E_CSP_CANDIDATE: '1'
+        run: npm run test:e2e:selectel
+
+      - name: Production transaction safety tests
+        run: python3 -B -m unittest discover -s scripts/selectel -p 'test_production*.py' -v
+
+      # Local fixtures only. Preserve TLS recovery logic without contacting
+      # Let's Encrypt, restarting Caddy or accessing production secrets.
+      - name: TLS renewal recovery regression tests
+        run: |
+          bash -n scripts/selectel-production/renew-certificate.sh scripts/selectel-production/install-certificate.sh
+          python3 -B -m unittest discover -s scripts/selectel-production -p 'test_*.py' -v
+
+      - name: Package the exact verified production build
+        id: package
+        env:
+          RELEASE_ID: ${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          python3 scripts/selectel/package-release.py \
+            --dist dist --release "$RELEASE_ID" \
+            --output "$RUNNER_TEMP/zolotoy-dev-production.tar.gz"
+          printf 'release_id=%s\n' "$RELEASE_ID" >> "$GITHUB_OUTPUT"
+          printf 'archive_sha256=%s\n' "$(sha256sum "$RUNNER_TEMP/zolotoy-dev-production.tar.gz" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Retain the verified production archive
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: selectel-production-${{ steps.package.outputs.release_id }}
+          path: ${{ runner.temp }}/zolotoy-dev-production.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      # Exercise the same artifact lookup as the production reusable workflow
+      # before merge, without a production environment or SSH credentials.
+      - name: Wait for exact artifact to appear in current-run REST API
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          RELEASE_ID: ${{ steps.package.outputs.release_id }}
+        run: python3 -B scripts/selectel/wait_for_artifact.py
+
+      - name: Download verified archive for PR handoff test
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ steps.upload.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/selectel-production-handoff-test
+          digest-mismatch: error
+
+      - name: Verify downloaded archive equals packaged build
+        if: github.event_name == 'pull_request'
+        run: cmp "$RUNNER_TEMP/zolotoy-dev-production.tar.gz" "$RUNNER_TEMP/selectel-production-handoff-test/zolotoy-dev-production.tar.gz"
+
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artifacts
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 7
+
+  deploy-production:
+    name: Dual-origin production (after verify)
+    needs: [verify, nginx-profile]
+    permissions:
+      contents: read
+      actions: read
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.DUAL_ORIGIN_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_production == true))
+    uses: ./.github/workflows/deploy-selectel-production.yml
+    with:
+      release_id: ${{ needs.verify.outputs.release_id }}
+      artifact_id: ${{ needs.verify.outputs.artifact_id }}
+      archive_sha256: ${{ needs.verify.outputs.archive_sha256 }}
+    # The called workflow's dual-origin-production environment supplies the
+    # four independently pinned secrets. Never use environment: in this caller.
